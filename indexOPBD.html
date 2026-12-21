@@ -9,6 +9,7 @@
   .q, .start-box { background:#fff; border:1px solid #ddd; border-radius:8px; padding:12px 15px; margin:12px 0; }
   .q p { margin:0 0 8px; font-weight:bold; }
   input[type=text] { width:100%; padding:8px; border:1px solid #bbb; border-radius:5px; box-sizing:border-box; margin-bottom:6px; }
+  input:disabled { background:#eee; color:#666; }
   button { padding:12px 25px; font-size:16px; border:none; border-radius:6px; cursor:pointer; margin:10px 5px; }
   #submitBtn { background:#0088cc; color:#fff; font-weight:bold; }
   #submitBtn:disabled { background:#999; cursor:not-allowed; }
@@ -37,12 +38,12 @@
 <div id="testPage" style="display:none;">
   <h1>Тест: Основы проектирования БД</h1>
   <p style="text-align:center;" id="userInfo"></p>
-  <p style="text-align:center;">Введите ответы и нажмите «Отправить результат преподавателю».</p>
+  <p style="text-align:center;">Введите ответы и нажмите кнопку отправки.</p>
 
   <div id="quiz"></div>
 
   <div style="text-align:center;">
-    <button id="submitBtn">Отправить результат преподавателю</button>
+    <button id="submitBtn">Отправить результат преподавателю в Telegram</button>
   </div>
   <div id="notice"></div>
   <div id="status"></div>
@@ -97,7 +98,7 @@ const questions = [
   {q:"40. Оператор выбора по шаблону с % и _", keys:[["like"]]},
   {q:"41. Ограничение против повторяющихся значений", keys:[["unique"]]},
   {q:"42. Команда фиксации транзакции", keys:[["commit"]]},
-  {q:"43. Связь 1:N реализуется через ____ в дочерней таблице", keys:[["foreign","внешн"]]},
+  {q:"43. Связь 1 ко многим реализуется через ____ в дочерней таблице", keys:[["foreign","внешн"]]},
   {q:"44. Функция, возвращающая число строк в группе", keys:[["count"]]},
   {q:"45. Оператор условия отбора строк", keys:[["where"]]}
 ];

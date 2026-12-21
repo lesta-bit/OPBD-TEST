@@ -6,9 +6,9 @@
 <style>
   body { font-family: Arial, sans-serif; max-width: 900px; margin: 20px auto; padding: 0 15px; background:#f5f5f5; }
   h1 { text-align:center; }
-  .q { background:#fff; border:1px solid #ddd; border-radius:8px; padding:12px 15px; margin:12px 0; }
+  .q, .start-box { background:#fff; border:1px solid #ddd; border-radius:8px; padding:12px 15px; margin:12px 0; }
   .q p { margin:0 0 8px; font-weight:bold; }
-  input[type=text] { width:100%; padding:8px; border:1px solid #bbb; border-radius:5px; box-sizing:border-box; }
+  input[type=text] { width:100%; padding:8px; border:1px solid #bbb; border-radius:5px; box-sizing:border-box; margin-bottom:6px; }
   input.ok { border-color:#2e7d32; background:#e8f5e9; }
   input.bad { border-color:#c62828; background:#ffebee; }
   .msg { font-size:13px; margin-top:5px; }
@@ -16,32 +16,51 @@
   .msg.bad { color:#c62828; }
   button { padding:10px 20px; font-size:16px; border:none; border-radius:6px; cursor:pointer; margin:5px; }
   #check { background:#1976d2; color:#fff; }
-  #answersBtn { background:#2e7d32; color:#fff; }
+  #send { background:#0088cc; color:#fff; display:none; }
+  #answersBtn { background:#6a1b9a; color:#fff; }
   #reset { background:#757575; color:#fff; }
   #back { background:#1976d2; color:#fff; }
-  #score { font-size:20px; font-weight:bold; text-align:center; margin:15px 15px; }
-  #answersPage { display:none; }
+  #score { font-size:20px; font-weight:bold; text-align:center; margin:15px 0; }
+  #answersPage, #startScreen { display:none; }
   .a-item { background:#fff; border:1px solid #ddd; border-radius:8px; padding:12px 15px; margin:10px 0; }
   .a-item b { display:block; margin-bottom:5px; }
   .a-item span { color:#2e7d32; }
   .hint { color:#666; font-size:13px; }
+  #status { text-align:center; font-weight:bold; margin-top:10px; }
 </style>
 </head>
 <body>
 
+<!-- ЭКРАН СТАРТА -->
+<div id="startScreen">
+  <h1>Тест: Основы проектирования БД</h1>
+  <div class="start-box">
+    <p style="font-weight:bold;">Введите ваши данные перед началом:</p>
+    <input type="text" id="studentName" placeholder="ФИО (например: Иванова Анна)">
+    <input type="text" id="studentGroup" placeholder="Группа (например: ИС-21)">
+    <div style="text-align:center; margin-top:10px;">
+      <button id="startBtn" style="background:#1976d2;color:#fff;">Начать тест</button>
+    </div>
+    <p class="hint" style="text-align:center; margin-top:10px;">Внимание: тест можно пройти только один раз.</p>
+  </div>
+</div>
+
 <!-- ЭКРАН ТЕСТА -->
 <div id="testPage">
   <h1>Тест: Основы проектирования БД</h1>
-  <p style="text-align:center;">Введите ответы и нажмите «Проверить ответы». До нажатия поля остаются обычными.</p>
+  <p style="text-align:center;" id="userInfo"></p>
+  <p style="text-align:center;">Введите ответы и нажмите «Проверить ответы».</p>
 
   <div id="quiz"></div>
 
   <div style="text-align:center;">
     <button id="check">Проверить ответы</button>
+    <button id="send">Отправить результат в Telegram</button>
     <button id="answersBtn">Все ответы</button>
-    <button id="reset">Сбросить</button>
   </div>
   <div id="score"></div>
+  <div id="status"></div>
+  <div style="text-align:center;"><button id="reset">Сбросить</button></div>
 </div>
 
 <!-- ЭКРАН ОТВЕТОВ -->
@@ -55,11 +74,16 @@
 </div>
 
 <script>
+// ======== НАСТРОЙКИ TELEGRAM ========
+const TG_BOT_TOKEN = "9217649598:AAHW4NYhNhPhkMJQxfDMJvwLUsmagc2HJJ0";
+const TG_CHAT_ID   = "6195186927";
+// ====================================
+
 const questions = [
   {q:"1. Что такое PRIMARY KEY?", keys:[["уникальн","идентифиц","первичн","primary","ключ"]]},
   {q:"2. Какое свойство НЕ входит в ACID?", keys:[["нормализац","производительн","масштабир","целостност","ссылочн"]]},
   {q:"3. Что гарантирует FOREIGN KEY?", keys:[["ссылочн","целостност","родительск","внешн"]]},
-  {q:"4. Какой уровень нормализации устраняет частичную зависимость?", keys:[["2нф","втор","2 нф","вторая"]]},
+  {q:"4. Какой уровень нормализации устраняет частичную зависимость?", keys:[["2нф","2 нф","2-я","втор","вторая","нормальн"]]},
   {q:"5. Что такое кардинальность?", keys:[["1:1","1:n","m:n","один ко многим","многие ко многим","уникальн","связ"]]},
   {q:"6. Команда DML", keys:[["select","insert","update","delete"]]},
   {q:"7. Команда DDL", keys:[["create","alter","drop","truncate","rename"]]},
@@ -113,7 +137,6 @@ questions.forEach((item, i) => {
   quiz.appendChild(div);
 });
 
-// Заполняем список ответов
 const answersList = document.getElementById('answersList');
 questions.forEach((item) => {
   const div = document.createElement('div');
@@ -130,13 +153,28 @@ function norm(s){
 function isCorrect(answer, keyGroups){
   const a = norm(answer);
   if (!a) return false;
-  return keyGroups.every(group =>
-    group.some(key => a.includes(norm(key)))
-  );
+  return keyGroups.every(group => group.some(key => a.includes(norm(key))));
 }
+
+let student = { name: "", group: "" };
+
+document.getElementById('startBtn').onclick = () => {
+  const name = document.getElementById('studentName').value.trim();
+  const group = document.getElementById('studentGroup').value.trim();
+  if (!name || !group) {
+    alert("Пожалуйста, введите ФИО и группу.");
+    return;
+  }
+  student.name = name;
+  student.group = group;
+  document.getElementById('userInfo').textContent = `${name} (${group})`;
+  document.getElementById('startScreen').style.display = 'none';
+  document.getElementById('testPage').style.display = 'block';
+};
 
 document.getElementById('check').onclick = () => {
   let score = 0;
+  const answersLog = [];
   questions.forEach((item, i) => {
     const input = document.getElementById('ans'+i);
     const msg = document.getElementById('msg'+i);
@@ -153,8 +191,100 @@ document.getElementById('check').onclick = () => {
       msg.textContent = '✘ Не засчитано. Эталон: ' + item.keys.map(g => g[0]).join(', ');
       msg.classList.add('bad');
     }
+    answersLog.push(`${i+1}) ${input.value} — ${ok ? "ВЕРНО" : "НЕВЕРНО"}`);
   });
+
   document.getElementById('score').textContent = `Результат: ${score} из ${questions.length}`;
+  document.getElementById('send').style.display = 'inline-block';
+  document.getElementById('send').onclick = () => sendToTelegram(score, answersLog);
+};
+
+function sendToTelegram(score, answersLog) {
+  const status = document.getElementById('status');
+  status.textContent = "Отправка...";
+  status.style.color = "#1976d2";
+
+  let text =
+    `📊 Результат теста ОПБД\n` +
+    `👤 ФИО: ${student.name}\n` +
+    `👥 Группа: ${student.group}\n` +
+    `✅ Балл: ${score} из ${questions.length}\n\n` +
+    `Ответы:\n` + answersLog.join('\n');
+
+  if (text.length > 4000) {
+    text = text.slice(0, 3990) + "\n... (сообщение обрезано)";
+  }
+
+  const url = `https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage`;
+  const body = {
+    chat_id: TG_CHAT_ID,
+    text: text
+  };
+
+  fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  })
+  .then(res => res.json())
+  .then(data => {
+    if (data.ok) {
+      status.textContent = "✔ Результат успешно отправлен администратору!";
+      status.style.color = "#2e7d32";
+      localStorage.setItem('opbd_test_passed', '1');
+      localStorage.setItem('opbd_test_result', `${student.name} | ${student.group} | ${score}/${questions.length}`);
+      lockTest();
+    } else {
+      status.textContent = "✘ Ошибка отправки: " + (data.description || "неизвестная");
+      status.style.color = "#c62828";
+    }
+  })
+  .catch(err => {
+    status.textContent = "✘ Ошибка сети: " + err.message;
+    status.style.color = "#c62828";
+  });
+}
+
+function lockTest() {
+  questions.forEach((item, i) => {
+    document.getElementById('ans'+i).disabled = true;
+  });
+  document.getElementById('check').disabled = true;
+  document.getElementById('send').disabled = true;
+  document.getElementById('reset').disabled = true;
+
+  if (!document.getElementById('lockNotice')) {
+    const notice = document.createElement('p');
+    notice.id = 'lockNotice';
+    notice.style.textAlign = 'center';
+    notice.style.color = '#c62828';
+    notice.style.fontWeight = 'bold';
+    notice.textContent = 'Вы уже отправили результат. Повторное прохождение заблокировано.';
+    document.getElementById('score').after(notice);
+  }
+}
+
+window.onload = () => {
+  if (localStorage.getItem('opbd_test_passed')) {
+    document.getElementById('startScreen').style.display = 'none';
+    document.getElementById('testPage').style.display = 'block';
+    document.getElementById('userInfo').textContent = localStorage.getItem('opbd_test_result');
+    lockTest();
+  } else {
+    document.getElementById('startScreen').style.display = 'block';
+  }
+};
+
+document.getElementById('answersBtn').onclick = () => {
+  document.getElementById('testPage').style.display = 'none';
+  document.getElementById('answersPage').style.display = 'block';
+  window.scrollTo(0, 0);
+};
+
+document.getElementById('back').onclick = () => {
+  document.getElementById('answersPage').style.display = 'none';
+  document.getElementById('testPage').style.display = 'block';
+  window.scrollTo(0, 0);
 };
 
 document.getElementById('reset').onclick = () => {
@@ -167,19 +297,7 @@ document.getElementById('reset').onclick = () => {
     msg.classList.remove('ok','bad');
   });
   document.getElementById('score').textContent = '';
-};
-
-// Переключение экранов
-document.getElementById('answersBtn').onclick = () => {
-  document.getElementById('testPage').style.display = 'none';
-  document.getElementById('answersPage').style.display = 'block';
-  window.scrollTo(0, 0);
-};
-
-document.getElementById('back').onclick = () => {
-  document.getElementById('answersPage').style.display = 'none';
-  document.getElementById('testPage').style.display = 'block';
-  window.scrollTo(0, 0);
+  document.getElementById('send').style.display = 'none';
 };
 </script>
 </body>

@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Тест: Основы проектирования БД</title>
+<style>
+  body { font-family: Arial, sans-serif; max-width: 900px; margin: 20px auto; padding: 0 15px; background:#f5f5f5; }
+  h1 { text-align:center; }
+  .q { background:#fff; border:1px solid #ddd; border-radius:8px; padding:12px 15px; margin:12px 0; }
+  .q p { margin:0 0 8px; font-weight:bold; }
+  input[type=text] { width:100%; padding:8px; border:1px solid #bbb; border-radius:5px; box-sizing:border-box; }
+  input.ok { border-color:#2e7d32; background:#e8f5e9; }
+  input.bad { border-color:#c62828; background:#ffebee; }
+  .msg { font-size:13px; margin-top:5px; }
+  .msg.ok { color:#2e7d32; }
+  .msg.bad { color:#c62828; }
+  button { padding:10px 20px; font-size:16px; border:none; border-radius:6px; cursor:pointer; margin:5px; }
+  #check { background:#1976d2; color:#fff; }
+  #answersBtn { background:#2e7d32; color:#fff; }
+  #reset { background:#757575; color:#fff; }
+  #back { background:#1976d2; color:#fff; }
+  #score { font-size:20px; font-weight:bold; text-align:center; margin:15px 15px; }
+  #answersPage { display:none; }
+  .a-item { background:#fff; border:1px solid #ddd; border-radius:8px; padding:12px 15px; margin:10px 0; }
+  .a-item b { display:block; margin-bottom:5px; }
+  .a-item span { color:#2e7d32; }
+  .hint { color:#666; font-size:13px; }
+</style>
+</head>
+<body>
+
+<!-- ЭКРАН ТЕСТА -->
+<div id="testPage">
+  <h1>Тест: Основы проектирования БД</h1>
+  <p style="text-align:center;">Введите ответы и нажмите «Проверить ответы». До нажатия поля остаются обычными.</p>
+
+  <div id="quiz"></div>
+
+  <div style="text-align:center;">
+    <button id="check">Проверить ответы</button>
+    <button id="answersBtn">Все ответы</button>
+    <button id="reset">Сбросить</button>
+  </div>
+  <div id="score"></div>
+</div>
+
+<!-- ЭКРАН ОТВЕТОВ -->
+<div id="answersPage">
+  <h1>Правильные ответы</h1>
+  <p style="text-align:center;" class="hint">Ключевые слова, по которым ответ засчитывается</p>
+  <div id="answersList"></div>
+  <div style="text-align:center; margin:20px 0;">
+    <button id="back">← Назад к тесту</button>
+  </div>
+</div>
+
+<script>
+const questions = [
+  {q:"1. Что такое PRIMARY KEY?", keys:[["уникальн","идентифиц","первичн","primary","ключ"]]},
+  {q:"2. Какое свойство НЕ входит в ACID?", keys:[["нормализац","производительн","масштабир","целостност","ссылочн"]]},
+  {q:"3. Что гарантирует FOREIGN KEY?", keys:[["ссылочн","целостност","родительск","внешн"]]},
+  {q:"4. Какой уровень нормализации устраняет частичную зависимость?", keys:[["2нф","втор","2 нф","вторая"]]},
+  {q:"5. Что такое кардинальность?", keys:[["1:1","1:n","m:n","один ко многим","многие ко многим","уникальн","связ"]]},
+  {q:"6. Команда DML", keys:[["select","insert","update","delete"]]},
+  {q:"7. Команда DDL", keys:[["create","alter","drop","truncate","rename"]]},
+  {q:"8. Что вернёт SELECT COUNT(*) FROM t WHERE a IS NULL?", keys:[["число","количеств","строк","null"]]},
+  {q:"9. Чем отличается WHERE от HAVING?", keys:[["до группировк","после группировк","строк","групп"]]},
+  {q:"10. Что делает DISTINCT?", keys:[["дубликат","уникальн","повтор"]]},
+  {q:"11. Тип данных для даты и времени", keys:[["datetime","timestamp","дата","время"]]},
+  {q:"12. Что означает NULL?", keys:[["отсутств","неизвест","неопредел","пуст"]]},
+  {q:"13. Команда отката транзакции", keys:[["rollback"]]},
+  {q:"14. Что такое база данных?", keys:[["совокупност","данн","структур","субд"]]},
+  {q:"15. Что такое индекс?", keys:[["ускор","поиск","структур","b-дерев","хэш"]]},
+  {q:"16. Агрегатная функция, игнорирующая NULL (кроме COUNT(*))", keys:[["sum","avg","min","max","count"]]},
+  {q:"17. Что вернёт LEFT JOIN без совпадения?", keys:[["null","левой","правой","строка"]]},
+  {q:"18. Команда удаления таблицы с данными", keys:[["drop"]]},
+  {q:"19. Что такое VIEW?", keys:[["виртуальн","представлен","select"]]},
+  {q:"20. Ограничение, запрещающее NULL", keys:[["not null"]]},
+  {q:"21. Чем TRUNCATE отличается от DELETE?", keys:[["все строки","быстр","ddl","без where","сброс"]]},
+  {q:"22. Оператор проверки вхождения в список", keys:[["in"]]},
+  {q:"23. Что означает Atomicity?", keys:[["всё или ничего","все или ничего","атомарн"]]},
+  {q:"24. Команда выдачи прав", keys:[["grant"]]},
+  {q:"25. Что такое суррогатный ключ?", keys:[["искусствен","автоинкремент","uuid","без бизнес","техническ"]]},
+  {q:"26. JOIN, возвращающий только совпадающие строки", keys:[["inner"]]},
+  {q:"27. Что делает LIKE '%abc'?", keys:[["заканчива","оканчива","конец"]]},
+  {q:"28. Команда изменения структуры таблицы", keys:[["alter"]]},
+  {q:"29. Что такое денормализация?", keys:[["избыточн","дублирован","обратн","ускор"]]},
+  {q:"30. DML (несколько)", keys:[["select"],["insert"],["update"],["delete"]]},
+  {q:"31. Ограничения уникальности (несколько)", keys:[["primary"],["unique"]]},
+  {q:"32. Верное утверждение о NULL", keys:[["не равен 0","не равно 0","unknown","is null","игнорир"]]},
+  {q:"33. Агрегатные функции (несколько)", keys:[["count"],["sum"],["avg"],["min"],["max"]]},
+  {q:"34. Виды JOIN (несколько)", keys:[["inner"],["left"],["right"],["full"],["cross"]]},
+  {q:"35. Свойства ACID (несколько)", keys:[["atomicity","атомарн"],["consistency","согласован"],["isolation","изолирован"],["durability","долговечн"]]},
+  {q:"36. Объекты схемы БД (несколько)", keys:[["таблиц"],["view","представлен"],["индекс"]]},
+  {q:"37. Операторы сравнения в WHERE (несколько)", keys:[["="],["<>","!="],["<"],[" >",">"],["<="],[" >=",">="]]},
+  {q:"38. Что можно делать с VIEW? (несколько)", keys:[["select","читать"],["insert","update","delete","изменять"],["создавать","create"],["удалять","drop"]]},
+  {q:"39. Верное утверждение об индексах", keys:[["ускор"],["замедл"],["мест"],["уникальн","составн"]]},
+  {q:"40. Оператор выбора по шаблону с % и _", keys:[["like"]]},
+  {q:"41. Ограничение против повторяющихся значений", keys:[["unique"]]},
+  {q:"42. Команда фиксации транзакции", keys:[["commit"]]},
+  {q:"43. Связь 1:N реализуется через ____ в дочерней таблице", keys:[["foreign","внешн"]]},
+  {q:"44. Функция, возвращающая число строк в группе", keys:[["count"]]},
+  {q:"45. Оператор условия отбора строк", keys:[["where"]]}
+];
+
+const quiz = document.getElementById('quiz');
+questions.forEach((item, i) => {
+  const div = document.createElement('div');
+  div.className = 'q';
+  div.innerHTML = `<p>${item.q}</p>
+    <input type="text" id="ans${i}" placeholder="Ваш ответ...">
+    <div class="msg" id="msg${i}"></div>`;
+  quiz.appendChild(div);
+});
+
+// Заполняем список ответов
+const answersList = document.getElementById('answersList');
+questions.forEach((item) => {
+  const div = document.createElement('div');
+  div.className = 'a-item';
+  const variants = item.keys.map(g => g.join(' / ')).join('; ');
+  div.innerHTML = `<b>${item.q}</b><span>${variants}</span>`;
+  answersList.appendChild(div);
+});
+
+function norm(s){
+  return s.toLowerCase().replace(/ё/g,'е').replace(/[.,;:!?()]/g,' ').replace(/\s+/g,' ').trim();
+}
+
+function isCorrect(answer, keyGroups){
+  const a = norm(answer);
+  if (!a) return false;
+  return keyGroups.every(group =>
+    group.some(key => a.includes(norm(key)))
+  );
+}
+
+document.getElementById('check').onclick = () => {
+  let score = 0;
+  questions.forEach((item, i) => {
+    const input = document.getElementById('ans'+i);
+    const msg = document.getElementById('msg'+i);
+    const ok = isCorrect(input.value, item.keys);
+    input.classList.remove('ok','bad');
+    msg.classList.remove('ok','bad');
+    if (ok) {
+      score++;
+      input.classList.add('ok');
+      msg.textContent = '✔ Засчитано';
+      msg.classList.add('ok');
+    } else {
+      input.classList.add('bad');
+      msg.textContent = '✘ Не засчитано. Эталон: ' + item.keys.map(g => g[0]).join(', ');
+      msg.classList.add('bad');
+    }
+  });
+  document.getElementById('score').textContent = `Результат: ${score} из ${questions.length}`;
+};
+
+document.getElementById('reset').onclick = () => {
+  questions.forEach((item, i) => {
+    const input = document.getElementById('ans'+i);
+    const msg = document.getElementById('msg'+i);
+    input.value = '';
+    input.classList.remove('ok','bad');
+    msg.textContent = '';
+    msg.classList.remove('ok','bad');
+  });
+  document.getElementById('score').textContent = '';
+};
+
+// Переключение экранов
+document.getElementById('answersBtn').onclick = () => {
+  document.getElementById('testPage').style.display = 'none';
+  document.getElementById('answersPage').style.display = 'block';
+  window.scrollTo(0, 0);
+};
+
+document.getElementById('back').onclick = () => {
+  document.getElementById('answersPage').style.display = 'none';
+  document.getElementById('testPage').style.display = 'block';
+  window.scrollTo(0, 0);
+};
+</script>
+</body>
+</html>

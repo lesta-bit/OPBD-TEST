@@ -9,24 +9,13 @@
   .q, .start-box { background:#fff; border:1px solid #ddd; border-radius:8px; padding:12px 15px; margin:12px 0; }
   .q p { margin:0 0 8px; font-weight:bold; }
   input[type=text] { width:100%; padding:8px; border:1px solid #bbb; border-radius:5px; box-sizing:border-box; margin-bottom:6px; }
-  input.ok { border-color:#2e7d32; background:#e8f5e9; }
-  input.bad { border-color:#c62828; background:#ffebee; }
-  .msg { font-size:13px; margin-top:5px; }
-  .msg.ok { color:#2e7d32; }
-  .msg.bad { color:#c62828; }
   button { padding:10px 20px; font-size:16px; border:none; border-radius:6px; cursor:pointer; margin:5px; }
   #check { background:#1976d2; color:#fff; }
   #send { background:#0088cc; color:#fff; display:none; }
-  #answersBtn { background:#6a1b9a; color:#fff; }
   #reset { background:#757575; color:#fff; }
-  #back { background:#1976d2; color:#fff; }
-  #score { font-size:20px; font-weight:bold; text-align:center; margin:15px 0; }
-  #answersPage, #startScreen { display:none; }
-  .a-item { background:#fff; border:1px solid #ddd; border-radius:8px; padding:12px 15px; margin:10px 0; }
-  .a-item b { display:block; margin-bottom:5px; }
-  .a-item span { color:#2e7d32; }
+  #status { text-align:center; font-weight:bold; margin:15px 0; font-size:17px; }
   .hint { color:#666; font-size:13px; }
-  #status { text-align:center; font-weight:bold; margin-top:10px; }
+  #notice { text-align:center; font-weight:bold; color:#2e7d32; margin:10px 0; display:none; }
 </style>
 </head>
 <body>
@@ -46,7 +35,7 @@
 </div>
 
 <!-- ЭКРАН ТЕСТА -->
-<div id="testPage">
+<div id="testPage" style="display:none;">
   <h1>Тест: Основы проектирования БД</h1>
   <p style="text-align:center;" id="userInfo"></p>
   <p style="text-align:center;">Введите ответы и нажмите «Проверить ответы».</p>
@@ -56,21 +45,10 @@
   <div style="text-align:center;">
     <button id="check">Проверить ответы</button>
     <button id="send">Отправить результат в Telegram</button>
-    <button id="answersBtn">Все ответы</button>
   </div>
-  <div id="score"></div>
+  <div id="notice"></div>
   <div id="status"></div>
   <div style="text-align:center;"><button id="reset">Сбросить</button></div>
-</div>
-
-<!-- ЭКРАН ОТВЕТОВ -->
-<div id="answersPage">
-  <h1>Правильные ответы</h1>
-  <p style="text-align:center;" class="hint">Ключевые слова, по которым ответ засчитывается</p>
-  <div id="answersList"></div>
-  <div style="text-align:center; margin:20px 0;">
-    <button id="back">← Назад к тесту</button>
-  </div>
 </div>
 
 <script>
@@ -132,18 +110,8 @@ questions.forEach((item, i) => {
   const div = document.createElement('div');
   div.className = 'q';
   div.innerHTML = `<p>${item.q}</p>
-    <input type="text" id="ans${i}" placeholder="Ваш ответ...">
-    <div class="msg" id="msg${i}"></div>`;
+    <input type="text" id="ans${i}" placeholder="Ваш ответ...">`;
   quiz.appendChild(div);
-});
-
-const answersList = document.getElementById('answersList');
-questions.forEach((item) => {
-  const div = document.createElement('div');
-  div.className = 'a-item';
-  const variants = item.keys.map(g => g.join(' / ')).join('; ');
-  div.innerHTML = `<b>${item.q}</b><span>${variants}</span>`;
-  answersList.appendChild(div);
 });
 
 function norm(s){
@@ -157,6 +125,8 @@ function isCorrect(answer, keyGroups){
 }
 
 let student = { name: "", group: "" };
+let lastScore = 0;
+let lastAnswersLog = [];
 
 document.getElementById('startBtn').onclick = () => {
   const name = document.getElementById('studentName').value.trim();
@@ -177,39 +147,38 @@ document.getElementById('check').onclick = () => {
   const answersLog = [];
   questions.forEach((item, i) => {
     const input = document.getElementById('ans'+i);
-    const msg = document.getElementById('msg'+i);
     const ok = isCorrect(input.value, item.keys);
-    input.classList.remove('ok','bad');
-    msg.classList.remove('ok','bad');
-    if (ok) {
-      score++;
-      input.classList.add('ok');
-      msg.textContent = '✔ Засчитано';
-      msg.classList.add('ok');
-    } else {
-      input.classList.add('bad');
-      msg.textContent = '✘ Не засчитано. Эталон: ' + item.keys.map(g => g[0]).join(', ');
-      msg.classList.add('bad');
-    }
-    answersLog.push(`${i+1}) ${input.value} — ${ok ? "ВЕРНО" : "НЕВЕРНО"}`);
+    if (ok) score++;
+    answersLog.push(`${i+1}) ${input.value || "(пусто)"} — ${ok ? "ВЕРНО" : "НЕВЕРНО"}`);
   });
 
-  document.getElementById('score').textContent = `Результат: ${score} из ${questions.length}`;
+  lastScore = score;
+  lastAnswersLog = answersLog;
+
+  // Студенту не показываем ни баллы, ни правильность ответов
+  const notice = document.getElementById('notice');
+  notice.style.display = 'block';
+  notice.textContent = 'Ответы приняты. Нажмите «Отправить результат в Telegram».';
+
   document.getElementById('send').style.display = 'inline-block';
-  document.getElementById('send').onclick = () => sendToTelegram(score, answersLog);
+  document.getElementById('send').onclick = () => sendToTelegram();
 };
 
-function sendToTelegram(score, answersLog) {
+function sendToTelegram() {
   const status = document.getElementById('status');
   status.textContent = "Отправка...";
   status.style.color = "#1976d2";
+
+  const total = questions.length;
+  const percent = Math.round((lastScore / total) * 1000) / 10;
 
   let text =
     `📊 Результат теста ОПБД\n` +
     `👤 ФИО: ${student.name}\n` +
     `👥 Группа: ${student.group}\n` +
-    `✅ Балл: ${score} из ${questions.length}\n\n` +
-    `Ответы:\n` + answersLog.join('\n');
+    `✅ Балл: ${lastScore} из ${total}\n` +
+    `📈 Процент: ${percent}%\n\n` +
+    `Ответы:\n` + lastAnswersLog.join('\n');
 
   if (text.length > 4000) {
     text = text.slice(0, 3990) + "\n... (сообщение обрезано)";
@@ -232,7 +201,7 @@ function sendToTelegram(score, answersLog) {
       status.textContent = "✔ Результат успешно отправлен администратору!";
       status.style.color = "#2e7d32";
       localStorage.setItem('opbd_test_passed', '1');
-      localStorage.setItem('opbd_test_result', `${student.name} | ${student.group} | ${score}/${questions.length}`);
+      localStorage.setItem('opbd_test_result', `${student.name} | ${student.group} | ${lastScore}/${total} (${percent}%)`);
       lockTest();
     } else {
       status.textContent = "✘ Ошибка отправки: " + (data.description || "неизвестная");
@@ -253,15 +222,10 @@ function lockTest() {
   document.getElementById('send').disabled = true;
   document.getElementById('reset').disabled = true;
 
-  if (!document.getElementById('lockNotice')) {
-    const notice = document.createElement('p');
-    notice.id = 'lockNotice';
-    notice.style.textAlign = 'center';
-    notice.style.color = '#c62828';
-    notice.style.fontWeight = 'bold';
-    notice.textContent = 'Вы уже отправили результат. Повторное прохождение заблокировано.';
-    document.getElementById('score').after(notice);
-  }
+  const notice = document.getElementById('notice');
+  notice.style.display = 'block';
+  notice.style.color = '#c62828';
+  notice.textContent = 'Вы уже отправили результат. Повторное прохождение заблокировано.';
 }
 
 window.onload = () => {
@@ -275,28 +239,12 @@ window.onload = () => {
   }
 };
 
-document.getElementById('answersBtn').onclick = () => {
-  document.getElementById('testPage').style.display = 'none';
-  document.getElementById('answersPage').style.display = 'block';
-  window.scrollTo(0, 0);
-};
-
-document.getElementById('back').onclick = () => {
-  document.getElementById('answersPage').style.display = 'none';
-  document.getElementById('testPage').style.display = 'block';
-  window.scrollTo(0, 0);
-};
-
 document.getElementById('reset').onclick = () => {
   questions.forEach((item, i) => {
-    const input = document.getElementById('ans'+i);
-    const msg = document.getElementById('msg'+i);
-    input.value = '';
-    input.classList.remove('ok','bad');
-    msg.textContent = '';
-    msg.classList.remove('ok','bad');
+    document.getElementById('ans'+i).value = '';
   });
-  document.getElementById('score').textContent = '';
+  document.getElementById('notice').style.display = 'none';
+  document.getElementById('status').textContent = '';
   document.getElementById('send').style.display = 'none';
 };
 </script>

@@ -9,13 +9,12 @@
   .q, .start-box { background:#fff; border:1px solid #ddd; border-radius:8px; padding:12px 15px; margin:12px 0; }
   .q p { margin:0 0 8px; font-weight:bold; }
   input[type=text] { width:100%; padding:8px; border:1px solid #bbb; border-radius:5px; box-sizing:border-box; margin-bottom:6px; }
-  button { padding:10px 20px; font-size:16px; border:none; border-radius:6px; cursor:pointer; margin:5px; }
-  #check { background:#1976d2; color:#fff; }
-  #send { background:#0088cc; color:#fff; display:none; }
-  #reset { background:#757575; color:#fff; }
+  button { padding:12px 25px; font-size:16px; border:none; border-radius:6px; cursor:pointer; margin:10px 5px; }
+  #submitBtn { background:#0088cc; color:#fff; font-weight:bold; }
+  #submitBtn:disabled { background:#999; cursor:not-allowed; }
   #status { text-align:center; font-weight:bold; margin:15px 0; font-size:17px; }
-  .hint { color:#666; font-size:13px; }
-  #notice { text-align:center; font-weight:bold; color:#2e7d32; margin:10px 0; display:none; }
+  .hint { color:#666; font-size:13px; text-align:center; }
+  #notice { text-align:center; font-weight:bold; color:#c62828; margin:10px 0; display:none; }
 </style>
 </head>
 <body>
@@ -30,7 +29,7 @@
     <div style="text-align:center; margin-top:10px;">
       <button id="startBtn" style="background:#1976d2;color:#fff;">Начать тест</button>
     </div>
-    <p class="hint" style="text-align:center; margin-top:10px;">Внимание: тест можно пройти только один раз.</p>
+    <p class="hint" style="margin-top:10px;">Внимание: тест можно пройти только один раз.</p>
   </div>
 </div>
 
@@ -38,17 +37,15 @@
 <div id="testPage" style="display:none;">
   <h1>Тест: Основы проектирования БД</h1>
   <p style="text-align:center;" id="userInfo"></p>
-  <p style="text-align:center;">Введите ответы и нажмите «Проверить ответы».</p>
+  <p style="text-align:center;">Введите ответы и нажмите «Отправить результат преподавателю».</p>
 
   <div id="quiz"></div>
 
   <div style="text-align:center;">
-    <button id="check">Проверить ответы</button>
-    <button id="send">Отправить результат в Telegram</button>
+    <button id="submitBtn">Отправить результат преподавателю</button>
   </div>
   <div id="notice"></div>
   <div id="status"></div>
-  <div style="text-align:center;"><button id="reset">Сбросить</button></div>
 </div>
 
 <script>
@@ -125,8 +122,6 @@ function isCorrect(answer, keyGroups){
 }
 
 let student = { name: "", group: "" };
-let lastScore = 0;
-let lastAnswersLog = [];
 
 document.getElementById('startBtn').onclick = () => {
   const name = document.getElementById('studentName').value.trim();
@@ -142,7 +137,11 @@ document.getElementById('startBtn').onclick = () => {
   document.getElementById('testPage').style.display = 'block';
 };
 
-document.getElementById('check').onclick = () => {
+document.getElementById('submitBtn').onclick = () => {
+  const status = document.getElementById('status');
+  status.textContent = "Отправка...";
+  status.style.color = "#1976d2";
+
   let score = 0;
   const answersLog = [];
   questions.forEach((item, i) => {
@@ -152,33 +151,16 @@ document.getElementById('check').onclick = () => {
     answersLog.push(`${i+1}) ${input.value || "(пусто)"} — ${ok ? "ВЕРНО" : "НЕВЕРНО"}`);
   });
 
-  lastScore = score;
-  lastAnswersLog = answersLog;
-
-  // Студенту не показываем ни баллы, ни правильность ответов
-  const notice = document.getElementById('notice');
-  notice.style.display = 'block';
-  notice.textContent = 'Ответы приняты. Нажмите «Отправить результат в Telegram».';
-
-  document.getElementById('send').style.display = 'inline-block';
-  document.getElementById('send').onclick = () => sendToTelegram();
-};
-
-function sendToTelegram() {
-  const status = document.getElementById('status');
-  status.textContent = "Отправка...";
-  status.style.color = "#1976d2";
-
   const total = questions.length;
-  const percent = Math.round((lastScore / total) * 1000) / 10;
+  const percent = Math.round((score / total) * 1000) / 10;
 
   let text =
     `📊 Результат теста ОПБД\n` +
     `👤 ФИО: ${student.name}\n` +
     `👥 Группа: ${student.group}\n` +
-    `✅ Балл: ${lastScore} из ${total}\n` +
+    `✅ Балл: ${score} из ${total}\n` +
     `📈 Процент: ${percent}%\n\n` +
-    `Ответы:\n` + lastAnswersLog.join('\n');
+    `Ответы:\n` + answersLog.join('\n');
 
   if (text.length > 4000) {
     text = text.slice(0, 3990) + "\n... (сообщение обрезано)";
@@ -198,10 +180,10 @@ function sendToTelegram() {
   .then(res => res.json())
   .then(data => {
     if (data.ok) {
-      status.textContent = "✔ Результат успешно отправлен администратору!";
+      status.textContent = "✔ Результат успешно отправлен преподавателю!";
       status.style.color = "#2e7d32";
       localStorage.setItem('opbd_test_passed', '1');
-      localStorage.setItem('opbd_test_result', `${student.name} | ${student.group} | ${lastScore}/${total} (${percent}%)`);
+      localStorage.setItem('opbd_test_result', `${student.name} | ${student.group} | ${score}/${total} (${percent}%)`);
       lockTest();
     } else {
       status.textContent = "✘ Ошибка отправки: " + (data.description || "неизвестная");
@@ -212,19 +194,16 @@ function sendToTelegram() {
     status.textContent = "✘ Ошибка сети: " + err.message;
     status.style.color = "#c62828";
   });
-}
+};
 
 function lockTest() {
   questions.forEach((item, i) => {
     document.getElementById('ans'+i).disabled = true;
   });
-  document.getElementById('check').disabled = true;
-  document.getElementById('send').disabled = true;
-  document.getElementById('reset').disabled = true;
+  document.getElementById('submitBtn').disabled = true;
 
   const notice = document.getElementById('notice');
   notice.style.display = 'block';
-  notice.style.color = '#c62828';
   notice.textContent = 'Вы уже отправили результат. Повторное прохождение заблокировано.';
 }
 
@@ -237,15 +216,6 @@ window.onload = () => {
   } else {
     document.getElementById('startScreen').style.display = 'block';
   }
-};
-
-document.getElementById('reset').onclick = () => {
-  questions.forEach((item, i) => {
-    document.getElementById('ans'+i).value = '';
-  });
-  document.getElementById('notice').style.display = 'none';
-  document.getElementById('status').textContent = '';
-  document.getElementById('send').style.display = 'none';
 };
 </script>
 </body>
